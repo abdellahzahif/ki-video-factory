@@ -1,0 +1,13 @@
+series_name: "Bello Abenteuer"
+category: "kinder_geschichten"
+series_id: "bello_abenteuer"
+
+style_guideline: "Pixar-3D-Animation, lebendige Farben, konsistenter Look"
+
+world:
+  name: "Ewiger Nebelwald"
+  description: "Ein mystischer Wald mit leuchtenden Pilzen und riesigen Bäumen."
+
+characters:
+  - name: "Bello"
+    description: "Kleiner brauner Beagle mit blauer Zauber-Halsband"

@@ -1,0 +1,32 @@
+project_name: "KI Video Factory"
+
+video:
+  resolution: "1080p"
+  fps: 30
+  default_language: "de"
+
+llm:
+  default_model: "gemini/gemini-3.6-flash"
+
+script:
+  target_duration_minutes: 10
+  max_sentences_per_scene: 2
+
+stable_diffusion:
+  api_url: "http://127.0.0.1:7860"
+  txt2img_endpoint: "/sdapi/v1/txt2img"
+  steps: 20
+  cfg_scale: 7
+  sampler_name: "Euler a"
+  width: 1024
+  height: 576
+  timeout_seconds: 300
+
+assembler:
+  timing_mode: "proportional"
+  fixed_scene_duration_seconds: 5
+  min_scene_duration_seconds: 2
+  video_codec: "libx264"
+  audio_codec: "aac"
+  pixel_format: "yuv420p"
+  crf: 23

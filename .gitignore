@@ -1,0 +1,12 @@
+# Sensible Daten & Keys
+.env
+
+# Virtuelle Umgebung
+venv/
+__pycache__/
+
+# Generierte Logs, Output und temporäre Dateien
+logs/
+output/
+temp/
+images/
