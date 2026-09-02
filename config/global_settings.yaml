@@ -12,6 +12,11 @@ script:
   target_duration_minutes: 10
   max_sentences_per_scene: 2
 
+crew:
+  process: "hierarchical"
+  verbose: true
+
+
 stable_diffusion:
   api_url: "http://127.0.0.1:7860"
   txt2img_endpoint: "/sdapi/v1/txt2img"

@@ -25,7 +25,7 @@ ki-video-generator/
 │
 ├── factories/
 │   ├── __init__.py
-│   ├── script_factory.py      <-- Generiert Skript.txt via CrewAI & Gemini LLM
+│   ├── script_factory.py      <-- Generiert Skript.txt via hierarchischem CrewAI Multi-Agenten-System (Producer, Writer, Visual/Audio Director, Quality Reviewer)
 │   ├── audio_factory.py       <-- Generiert MP3-Sprachdateien (Erzähler/Dialoge)
 │   ├── visual_factory.py      <-- Generiert konsistente Szenenbilder basierend auf Serie & Skript
 │   └── assembler_factory.py   <-- Schneidet Bilder, Audio, Intro und Untertitel zu final_video.mp4 zusammen
@@ -110,7 +110,7 @@ Schritt 1.3: utils/logger.py implementieren (Zentrales Logging für Terminal und
 
 Phase 2: Die Fabriken
 
-Schritt 2.1: factories/script_factory.py (Liest Thema und Series Bible ein, übergibt an CrewAI und speichert script.txt).
+Schritt 2.1: factories/script_factory.py (Hierarchisches Multi-Agenten-System mit Producer, Script-Writer, Visual-Director, Audio-Director und Quality-Reviewer).
 
 Schritt 2.2: factories/audio_factory.py (Parst script.txt, generiert MP3-Sprachdateien im Audio-Ordner).
 

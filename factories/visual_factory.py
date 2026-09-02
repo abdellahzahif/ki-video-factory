@@ -5,6 +5,7 @@ from pathlib import Path
 
 import requests
 
+from factories.script_models import EpisodeScript, Scene
 from utils.logger import get_logger
 from utils.metadata import is_step_complete, mark_step
 
@@ -20,29 +21,6 @@ RESOLUTION_MAP = {
     "720p": (1280, 720),
     "576p": (1024, 576),
 }
-
-
-def _extract_scenes(script_text: str) -> list[str]:
-    """Extrahiert Szenen-Inhalte nach SZENE-Überschriften (ohne Skript-Vorwort)."""
-    pattern = (
-        r"(?is)(?:^|\n)(?:#{1,3}\s*)?SZENE\s+\d+[^\n]*\n"
-        r"(.*?)(?=\n(?:#{1,3}\s*)?SZENE\s+\d+|\Z)"
-    )
-    scenes = [scene.strip() for scene in re.findall(pattern, script_text) if scene.strip()]
-    return scenes or [script_text.strip()]
-
-
-def _extract_section(scene_text: str, section_names: list[str]) -> str:
-    """Extrahiert einen Abschnitt wie VISUELL oder ERZÄHLER aus einem Szenen-Block."""
-    pattern = "|".join(re.escape(name) for name in section_names)
-    match = re.search(
-        rf"(?is)\*\*(?:{pattern})(?:\s*\(V\.O\.\))?(?:\*\*)?:?\s*\n?(.*?)"
-        rf"(?=\n\*\*(?:AUDIO|VISUELL|ERZÄHLER|DIALOG)|\Z)",
-        scene_text,
-    )
-    if match:
-        return re.sub(r"^\*\s*", "", match.group(1).strip(), flags=re.MULTILINE)
-    return ""
 
 
 def _build_positive_prompt(series_bible: dict, visual_description: str, narration: str) -> str:
@@ -69,38 +47,81 @@ def _image_path(images_dir: Path, scene_index: int) -> Path:
     return images_dir / f"szene_{scene_index:02d}.png"
 
 
-def _build_prompt_payload(
-    scene_index: int,
-    scene_text: str,
+def _build_prompt_payload_from_scene(
+    scene: Scene | dict,
     series_bible: dict,
     global_settings: dict,
 ) -> dict:
-    visual_description = _extract_section(scene_text, ["VISUELL", "VISUAL"])
-    narration = _extract_section(scene_text, ["ERZÄHLER", "NARRATION", "DIALOG"])
-    if not visual_description:
-        visual_description = scene_text[:500]
-    if not narration:
-        narration = _extract_section(scene_text, ["ERZÄHLER (V.O.)"])
-    positive_prompt = _build_positive_prompt(series_bible, visual_description, narration)
+    """Erstellt den Prompt-Payload direkt aus dem typisierten Scene-Modell (ohne Regex)."""
+    if isinstance(scene, Scene):
+        scene_number = scene.scene_number
+        visual_description = scene.visual_description
+        narration = scene.narration_text
+        audio_cues = scene.audio_cues
+        title = scene.title
+    else:
+        scene_number = int(scene.get("scene_number", 1))
+        visual_description = scene.get("visual_description", "")
+        narration = scene.get("narration_text", "")
+        audio_cues = scene.get("audio_cues", "")
+        title = scene.get("title", f"Szene {scene_number}")
 
+    positive_prompt = _build_positive_prompt(series_bible, visual_description, narration)
     video_settings = global_settings.get("video", {})
+
     return {
-        "scene_id": f"szene_{scene_index:02d}",
-        "scene_number": scene_index,
+        "scene_id": f"szene_{scene_number:02d}",
+        "scene_number": scene_number,
+        "title": title,
         "series_name": series_bible.get("series_name", ""),
         "style_guideline": series_bible.get("style_guideline", ""),
         "world": series_bible.get("world", {}),
         "characters": series_bible.get("characters", []),
         "visual_description": visual_description,
         "narration": narration,
+        "audio_cues": audio_cues,
         "positive_prompt": positive_prompt,
         "negative_prompt": NEGATIVE_PROMPT,
         "technical": {
             "resolution": video_settings.get("resolution", "1080p"),
             "aspect_ratio": "16:9",
-            "output_image": f"images/szene_{scene_index:02d}.png",
+            "output_image": f"images/szene_{scene_number:02d}.png",
         },
     }
+
+
+def _extract_scenes_fallback(script_text: str) -> list[dict]:
+    """Legacy-Fallback für unstrukturierte Text-Skripte."""
+    pattern = (
+        r"(?is)(?:^|\n)(?:#{1,3}\s*)?SZENE\s+(\d+)[^\n]*\n"
+        r"(.*?)(?=\n(?:#{1,3}\s*)?SZENE\s+\d+|\Z)"
+    )
+    matches = re.findall(pattern, script_text)
+    if not matches:
+        return [
+            {
+                "scene_number": 1,
+                "title": "Szene 1",
+                "visual_description": script_text[:500],
+                "narration_text": script_text[:200],
+                "audio_cues": "",
+            }
+        ]
+
+    scenes = []
+    for num_str, block in matches:
+        scene_num = int(num_str)
+        vis_match = re.search(r"(?is)\*\*VISUELL:\*\*\s*(.*?)(?=\n\*\*(?:AUDIO|ERZÄHLER|DIALOG)|\Z)", block)
+        narr_match = re.search(r"(?is)\*\*ERZÄHLER:\*\*\s*(.*?)(?=\n\*\*(?:AUDIO|VISUELL)|\Z)", block)
+
+        scenes.append({
+            "scene_number": scene_num,
+            "title": f"Szene {scene_num}",
+            "visual_description": vis_match.group(1).strip() if vis_match else block[:400],
+            "narration_text": narr_match.group(1).strip() if narr_match else "",
+            "audio_cues": "",
+        })
+    return scenes
 
 
 def _resolve_dimensions(prompt_payload: dict, global_settings: dict) -> tuple[int, int]:
@@ -129,16 +150,16 @@ def _resolve_output_image_path(episode_dir: Path, prompt_payload: dict, scene_nu
 
 def _ensure_prompt_files(
     episode_dir: Path,
-    scenes: list[str],
+    scenes: list[Scene] | list[dict],
     series_bible: dict,
     global_settings: dict,
 ) -> list[Path]:
-    """Erstellt fehlende Prompt-JSON-Dateien für alle Szenen."""
+    """Erstellt fehlende Prompt-JSON-Dateien für alle strukturierten Szenen."""
     prompts_dir = episode_dir / "images" / "prompts"
     prompts_dir.mkdir(parents=True, exist_ok=True)
 
     prompt_paths: list[Path] = []
-    for index, scene_text in enumerate(scenes, start=1):
+    for index, scene in enumerate(scenes, start=1):
         prompt_path = _prompt_path(prompts_dir, index)
 
         if prompt_path.exists():
@@ -146,7 +167,7 @@ def _ensure_prompt_files(
             prompt_paths.append(prompt_path)
             continue
 
-        payload = _build_prompt_payload(index, scene_text, series_bible, global_settings)
+        payload = _build_prompt_payload_from_scene(scene, series_bible, global_settings)
         prompt_path.write_text(
             json.dumps(payload, indent=2, ensure_ascii=False),
             encoding="utf-8",
@@ -251,22 +272,38 @@ def _generate_scene_images(
 def run(
     episode_dir: Path,
     series_bible: dict,
-    script_text: str | None = None,
+    script_data: EpisodeScript | dict | str | None = None,
     global_settings: dict | None = None,
 ) -> list[Path]:
-    """Erzeugt Prompt-Dateien und generiert Szenenbilder via Stable Diffusion WebUI."""
-    if script_text is None:
-        script_path = episode_dir / "script.txt"
-        if not script_path.exists():
-            raise FileNotFoundError(f"Kein Skript gefunden: {script_path}")
-        script_text = script_path.read_text(encoding="utf-8")
-
+    """Erzeugt Prompt-Dateien aus strukturierten Szenen und generiert Bilder via Stable Diffusion."""
     if global_settings is None:
         from utils.config_loader import load_global_settings
-
         global_settings = load_global_settings()
 
-    scenes = _extract_scenes(script_text)
+    scenes: list[Scene] | list[dict] = []
+
+    # 1. Strukturierte Eingabe prüfen
+    if isinstance(script_data, EpisodeScript):
+        scenes = script_data.scenes
+    elif isinstance(script_data, dict) and "scenes" in script_data:
+        scenes = script_data["scenes"]
+    elif script_data is None:
+        # Aus script.json laden
+        loaded_script = EpisodeScript.load_from_directory(episode_dir)
+        if loaded_script:
+            scenes = loaded_script.scenes
+        else:
+            script_path = episode_dir / "script.txt"
+            if not script_path.exists():
+                raise FileNotFoundError(f"Kein Skript (weder script.json noch script.txt) gefunden in: {episode_dir}")
+            scenes = _extract_scenes_fallback(script_path.read_text(encoding="utf-8"))
+    elif isinstance(script_data, str):
+        # Fallback falls reiner Text übergeben wurde
+        scenes = _extract_scenes_fallback(script_data)
+
+    if not scenes:
+        raise ValueError("Keine Szenen für die Bildgenerierung verfügbar")
+
     prompt_paths = _ensure_prompt_files(episode_dir, scenes, series_bible, global_settings)
 
     image_paths: list[Path] = []
