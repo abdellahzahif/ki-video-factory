@@ -1,11 +1,13 @@
-# 🎬 KI Video Factory - Technischer Masterplan & Architektur
+# KI Video Factory - Technischer Masterplan & Architektur
 
-## 🎯 1. Projektziel & Vision
+## 1. Projektziel & Vision
 Aufbau einer modularen, ausfallsicheren Content-Maschine zur automatisierten Erstellung von Serien-Videos (Kinderserien, Dokus). Das System garantiert absolute Konsistenz bei Charakteren, Welten und Stilen über verschiedene Episoden hinweg durch zentrale "Series Bibles" und einen definierten Datenfluss.
 
 ---
 
-## 🏗️ 2. Vollständige Verzeichnis- und Dateistruktur
+## 2. Vollständige Verzeichnis- und Dateistruktur
+
+```text
 ki-video-generator/
 │
 ├── venv/                      <-- Python-Umgebung
@@ -52,7 +54,7 @@ ki-video-generator/
 ├── main.py                    <-- Zentrale Steuerung (CLI-Chat-Modus & Orchestrierung der Pipeline)
 └── MASTERPLAN.md              <-- Dieser Leitfaden
 
-
+```
 
 
 
