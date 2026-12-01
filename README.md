@@ -2,8 +2,8 @@
 
 Eine professionelle, skalierbare und modulare Pipeline zur vollautomatischen Generierung von Serien-Videos (Skript, Audio, Bilder und Videoschnitt) unter Verwendung von CrewAI und KI-APIs.
 
-## 📂 Projektstruktur
-
+## Projektstruktur
+```text
 ki-video-generator/
 │
 ├── venv/                       <-- Python-Umgebung (hier läuft dein Code)
@@ -54,8 +54,8 @@ ki-video-generator/
 ├── main.py                     <-- Die Hauptzentrale (liest Configs, steuert die Pipeline)
 │
 └── .env                        <-- Geheime API-Schlüssel (Gemini, ElevenLabs etc.)
-
-## 🚀 Kern-Architektur-Prinzipien
+```
+## Kern-Architektur-Prinzipien
 
 1. **Dynamische Pfad-Verwaltung:** Der `file_manager.py` baut alle Zielpfade dynamisch via `pathlib` auf, es gibt kein Hardcoding im Code.
 2. **Prompt-Variablen:** Prompts liegen als Textdateien vor und werden zur Laufzeit per Python befüllt (z.B. `{thema}`).
